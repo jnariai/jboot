@@ -1,0 +1,14 @@
+
+ ✔ Base packages
+ ✔ zsh
+     ⚠ couldn't change the Default shell; run: chsh -s /usr/bin/zsh
+ ↺ SSH key        already done
+     ssh-ed25519 AAAAC3Nz me@example.com
+ ✘ Docker Engine  see ~/.cache/jboot/run-20261207-101500.log
+ ↷ lazydocker     skipped: requires Docker Engine
+ ✔ lazygit
+
+ Follow-ups
+  • Open a new terminal to start using zsh
+  • Paste your SSH key at https://github.com/settings/ssh/new (it's on your clipboard)
+  • Run `wsl --shutdown` in Windows, then run jboot again to finish Docker

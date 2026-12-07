@@ -1,0 +1,70 @@
+name: ci
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then echo "not gofmt'ed:"; echo "$unformatted"; exit 1; fi
+      - run: go vet ./...
+      - run: go vet -tags e2e ./e2e
+      - name: staticcheck
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          "$(go env GOPATH)/bin/staticcheck" ./...
+          "$(go env GOPATH)/bin/staticcheck" -tags e2e ./e2e
+      - run: go test ./...
+      - run: shellcheck install.sh scripts/dev.sh
+
+  # The e2e images have no Go and no CA certificates (Base installs them), so
+  # jboot and the e2e test binary are built here, statically.
+  build-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go build -trimpath -o out/jboot ./cmd/jboot
+        env: { CGO_ENABLED: "0" }
+      - run: go test -c -tags e2e -o out/e2e.test ./e2e
+        env: { CGO_ENABLED: "0" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-binaries
+          path: out/
+          if-no-files-found: error
+
+  # The CI Selection twice, as root in a fresh container, plus the
+  # dry run and zsh extra cases. Assertions live in e2e/e2e_test.go.
+  e2e:
+    needs: build-e2e
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04", "debian:12"]
+    container:
+      image: ${{ matrix.image }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-binaries
+          path: out
+      - name: end-to-end
+        env:
+          JBOOT_E2E: "1"
+          # Release lookups (lazygit, lazydocker) aren't rate-limited with a token.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          chmod +x out/jboot out/e2e.test
+          JBOOT_BIN="$PWD/out/jboot" ./out/e2e.test -test.v -test.timeout 40m
