@@ -14,4 +14,5 @@ bindkey '^[[A' history-substring-search-up
 bindkey '^[[B' history-substring-search-down
 
 eval "$(starship init zsh)"
-[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
+# An if, not &&: a missing file must not leave the shell starting with $? = 1.
+if [[ -f ~/.zshrc.local ]]; then source ~/.zshrc.local; fi

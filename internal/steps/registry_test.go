@@ -68,7 +68,8 @@ func TestManagedConfigRules(t *testing.T) {
 	if strings.Contains(pluginsLine, "zsh-completions") {
 		t.Error("zsh-completions must not be in plugins=()")
 	}
-	if !strings.HasSuffix(strings.TrimSpace(c), "source ~/.zshrc.local") {
+	lines := strings.Split(strings.TrimSpace(c), "\n")
+	if !strings.Contains(lines[len(lines)-1], "source ~/.zshrc.local") {
 		t.Error("~/.zshrc.local must be sourced last")
 	}
 	if !strings.Contains(c, `ZSH_THEME=""`) {
