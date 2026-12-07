@@ -42,8 +42,8 @@ type Docker struct {
 
 func (Docker) Info() step.Info {
 	return step.Info{
-		ID: "docker", Title: "Docker Engine", Requires: []string{"base"},
-		Description: "Docker Engine from Docker's official apt repository",
+		ID: "docker", Title: "Docker Engine", Requires: []string{"base"}, Group: groupDocker,
+		Description: "from Docker's official apt repository",
 	}
 }
 

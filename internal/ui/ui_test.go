@@ -294,6 +294,61 @@ func TestChecklistChoose(t *testing.T) {
 	}
 }
 
+func groupedItems() []run.ChecklistItem {
+	return []run.ChecklistItem{
+		{Info: step.Info{ID: "zsh", Title: "zsh", Group: "Shell", Description: "shell", Requires: []string{"base"}}},
+		{Info: step.Info{ID: "git", Title: "git", Group: "Git", Description: "vcs"}},
+		{Info: step.Info{ID: "docker", Title: "Docker Engine", Group: "Docker", Description: "containers"}, AlreadySetUp: true},
+		{Info: step.Info{ID: "lazydocker", Title: "lazydocker", Group: "Docker", Description: "docker UI", Requires: []string{"docker"}}},
+		{Info: step.Info{ID: "lazysail", Title: "lazysail", Group: "Docker", Description: "sail UI", Requires: []string{"lazydocker"}}},
+	}
+}
+
+func TestChecklistGroupsAndRequired(t *testing.T) {
+	m := newChecklist(plain(), groupedItems())
+	m.Update(tea.WindowSizeMsg{Width: 100})
+	// Headings are skipped by the cursor: four downs land on lazysail.
+	press(m, "down", "down", "down", "down", "space")
+	want := []string{
+		"Shell",
+		"  ◻ zsh            shell",
+		"",
+		"Git",
+		"  ◻ git            vcs",
+		"",
+		"Docker",
+		"  ◼ Docker Engine  required by lazysail · already set up · containe…",
+		"  ◼ lazydocker     required by lazysail · docker UI",
+		"› ◼ lazysail       sail UI",
+	}
+	if got := boxLines(m.View()); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	if !strings.Contains(m.View(), " 1 selected · 2 required ┘") {
+		t.Errorf("footer:\n%s", m.View())
+	}
+	// Ticking a required Step makes it chosen, no longer "required by".
+	press(m, "up", "space")
+	if got := boxLines(m.View())[7]; !strings.HasPrefix(got, "  ◼ Docker Engine  required by lazydocker · already set up") {
+		t.Errorf("Docker Engine line = %q", got)
+	}
+	press(m, "g")
+	if m.cursor != 0 {
+		t.Errorf("g: cursor = %d", m.cursor)
+	}
+	press(m, "G")
+	if m.cursor != 4 {
+		t.Errorf("G: cursor = %d", m.cursor)
+	}
+	press(m, "enter")
+	if got := boxLines(m.View()); !reflect.DeepEqual(got, []string{"lazydocker, lazysail (+ Docker Engine)"}) {
+		t.Errorf("answered view = %q", got)
+	}
+	if got := m.ids(); !reflect.DeepEqual(got, []string{"lazydocker", "lazysail"}) {
+		t.Errorf("ids = %v; required Steps are left to Resolve", got)
+	}
+}
+
 func TestChecklistCancel(t *testing.T) {
 	m := newChecklist(plain(), checklistItems())
 	if cmd := press(m, "esc"); m.done() != cancelled || cmd() != tea.Quit() || !strings.Contains(m.View(), "Cancelled.") {

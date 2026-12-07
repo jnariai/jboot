@@ -145,9 +145,17 @@ func list(w io.Writer) {
 	for _, info := range all {
 		hidden[info.ID] = info.Hidden
 	}
+	group := ""
 	for _, info := range all {
 		if info.Hidden {
 			continue
+		}
+		if info.Group != group {
+			if group != "" {
+				fmt.Fprintln(w)
+			}
+			fmt.Fprintln(w, info.Group)
+			group = info.Group
 		}
 		var req []string
 		for _, r := range info.Requires {
@@ -159,6 +167,6 @@ func list(w io.Writer) {
 		if len(req) > 0 {
 			suffix = "  (requires " + strings.Join(req, ", ") + ")"
 		}
-		fmt.Fprintf(w, "%-12s %s%s\n", info.ID, info.Description, suffix)
+		fmt.Fprintf(w, "  %-12s %s%s\n", info.ID, info.Description, suffix)
 	}
 }

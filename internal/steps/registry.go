@@ -7,7 +7,14 @@ import (
 	"github.com/jnariai/jboot/internal/system"
 )
 
-// All returns every Step in display order. The order is also the
+// Checklist groups, in display order.
+const (
+	groupShell  = "Shell"
+	groupGit    = "Git & GitHub"
+	groupDocker = "Docker"
+)
+
+// All returns every Step in display order, a Group's Steps together. The order is also the
 // tie-break when ordering a Selection.
 //
 // sys is what the Steps run against. It may be nil when only Info is needed
@@ -15,11 +22,12 @@ import (
 func All(sys *system.System) []step.Step {
 	return []step.Step{
 		Base{sys},
-		Git{sys: sys},
 		Zsh{sys: sys},
+		Git{sys: sys},
 		SSH{sys},
+		lazygit(sys),
 		Docker{sys: sys},
 		lazydocker(sys),
-		lazygit(sys),
+		lazysail(sys),
 	}
 }

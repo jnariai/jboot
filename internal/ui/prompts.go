@@ -88,13 +88,15 @@ func isQuit(k tea.KeyMsg) bool { return k.String() == "ctrl+c" || k.String() == 
 
 const checklistTitle = "What should jboot set up?"
 
-// checklistModel is the multi-select of the visible Steps.
-// Nothing is ticked to begin with.
+// checklistModel is the multi-select of the visible Steps, listed under
+// their Group headings. Nothing is ticked to begin with. A Step that a ticked
+// one Requires is shown as "required by …" right away, so the user sees what
+// the Selection will hold before submitting.
 type checklistModel struct {
 	st     styles
 	items  []run.ChecklistItem
 	chosen []bool
-	cursor int
+	cursor int // an index into items; headings can't be focused
 	width  int
 	state  formState
 }
@@ -121,6 +123,10 @@ func (m *checklistModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cursor = (m.cursor + n - 1) % max(n, 1)
 		case "down", "j", "tab":
 			m.cursor = (m.cursor + 1) % max(n, 1)
+		case "home", "g":
+			m.cursor = 0
+		case "end", "G":
+			m.cursor = max(n-1, 0)
 		case " ", "x":
 			if n > 0 {
 				m.chosen[m.cursor] = !m.chosen[m.cursor]
@@ -149,18 +155,56 @@ func (m *checklistModel) ids() []string {
 	return out
 }
 
+// required maps each unticked item that a ticked one Requires, directly or
+// through others, to the title of the first ticked item that needs it.
+func (m *checklistModel) required() map[int]string {
+	index := make(map[string]int, len(m.items))
+	for i, it := range m.items {
+		index[it.Info.ID] = i
+	}
+	out := map[int]string{}
+	for i, it := range m.items {
+		if !m.chosen[i] {
+			continue
+		}
+		seen := map[string]bool{}
+		var visit func(ids []string)
+		visit = func(ids []string) {
+			for _, id := range ids {
+				j, ok := index[id]
+				if !ok || seen[id] { // hidden Steps (base) aren't listed
+					continue
+				}
+				seen[id] = true
+				if _, set := out[j]; !set && !m.chosen[j] {
+					out[j] = it.Info.Title
+				}
+				visit(m.items[j].Info.Requires)
+			}
+		}
+		visit(it.Info.Requires)
+	}
+	return out
+}
+
 func (m *checklistModel) View() string {
 	st, w := m.st, boxWidth(m.width)
+	needed := m.required()
 	if m.state == submitted {
-		var titles []string
+		var titles, extra []string
 		for i, it := range m.items {
 			if m.chosen[i] {
 				titles = append(titles, it.Info.Title)
+			} else if _, ok := needed[i]; ok {
+				extra = append(extra, it.Info.Title)
 			}
 		}
 		answer := strings.Join(titles, ", ")
 		if answer == "" {
 			answer = "Nothing"
+		}
+		if len(extra) > 0 {
+			answer += " (+ " + strings.Join(extra, ", ") + ")"
 		}
 		return st.frame(w, submitted, false, checklistTitle, []string{answer}, "") + "\n"
 	}
@@ -168,11 +212,23 @@ func (m *checklistModel) View() string {
 	for _, it := range m.items {
 		titleWidth = max(titleWidth, lipgloss.Width(it.Info.Title))
 	}
-	lines := make([]string, len(m.items))
+	var lines []string
+	group := ""
 	for i, it := range m.items {
-		lines[i] = m.line(i, it, titleWidth)
+		if g := it.Info.Group; g != "" && g != group {
+			if len(lines) > 0 {
+				lines = append(lines, "")
+			}
+			lines = append(lines, st.bold.Render(g))
+			group = g
+		}
+		lines = append(lines, m.line(i, it, titleWidth, needed))
 	}
-	out := st.frame(w, m.state, false, checklistTitle, lines, fmt.Sprintf("%d selected", len(m.ids())))
+	footer := fmt.Sprintf("%d selected", len(m.ids()))
+	if len(needed) > 0 {
+		footer += fmt.Sprintf(" · %d required", len(needed))
+	}
+	out := st.frame(w, m.state, false, checklistTitle, lines, footer)
 	if m.state == cancelled {
 		return out + st.cancelledLine()
 	}
@@ -180,22 +236,31 @@ func (m *checklistModel) View() string {
 }
 
 // line is one Step of the checklist: cursor, tick, title, and the
-// description, after "already set up" when the pre-check found it so.
-func (m *checklistModel) line(i int, it run.ChecklistItem, titleWidth int) string {
+// description, after "required by …" when a ticked Step Requires it and
+// "already set up" when the pre-check found it so.
+func (m *checklistModel) line(i int, it run.ChecklistItem, titleWidth int, needed map[int]string) string {
 	st := m.st
 	cursor, mark := "  ", st.muted.Render("◻")
 	if i == m.cursor && m.state == active {
 		cursor = st.accent.Render("›") + " "
 	}
-	if m.chosen[i] {
+	by, isNeeded := needed[i]
+	switch {
+	case m.chosen[i]:
 		mark = st.accent.Render("◼")
+	case isNeeded:
+		mark = st.muted.Render("◼")
 	}
 	title := it.Info.Title + strings.Repeat(" ", titleWidth-lipgloss.Width(it.Info.Title))
-	desc := st.muted.Render(it.Info.Description)
-	if it.AlreadySetUp {
-		desc = st.outcome[step.AlreadyDone].Render("already set up") + st.muted.Render(" · "+it.Info.Description)
+	var tags []string
+	if isNeeded {
+		tags = append(tags, st.accent.Render("required by "+by))
 	}
-	return cursor + mark + " " + title + "  " + desc
+	if it.AlreadySetUp {
+		tags = append(tags, st.outcome[step.AlreadyDone].Render("already set up"))
+	}
+	tags = append(tags, st.muted.Render(it.Info.Description))
+	return cursor + mark + " " + title + "  " + strings.Join(tags, st.muted.Render(" · "))
 }
 
 // ---------------------------------------------------------------- questions

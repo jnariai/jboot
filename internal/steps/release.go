@@ -26,12 +26,15 @@ import (
 const githubAPI = "https://api.github.com"
 
 // Release is a Step that installs a tool's latest GitHub release binary into
-// ~/.local/bin. lazygit and lazydocker are two instances.
+// ~/.local/bin. lazygit, lazydocker and lazysail are instances.
 type Release struct {
 	sys  *system.System
 	info step.Info
 	repo string // e.g. "jesseduffield/lazygit"
 	tool string // binary name inside the archive and in ~/.local/bin
+	// followUps, when set, are the Follow-ups after the tool is installed
+	// (updated is false) or updated to a new release (updated is true).
+	followUps func(updated bool) []string
 	// api is the GitHub API base URL; empty means githubAPI. Tests point it
 	// at an httptest.Server.
 	api string
@@ -39,16 +42,38 @@ type Release struct {
 
 func lazydocker(sys *system.System) Release {
 	return Release{sys: sys, repo: "jesseduffield/lazydocker", tool: "lazydocker", info: step.Info{
-		ID: "lazydocker", Title: "lazydocker", Requires: []string{"docker"},
-		Description: "terminal UI for Docker, latest release",
+		ID: "lazydocker", Title: "lazydocker", Requires: []string{"docker"}, Group: groupDocker,
+		Description: "terminal UI for Docker",
 	}}
 }
 
 func lazygit(sys *system.System) Release {
 	return Release{sys: sys, repo: "jesseduffield/lazygit", tool: "lazygit", info: step.Info{
-		ID: "lazygit", Title: "lazygit", Requires: []string{"base"},
-		Description: "terminal UI for git, latest release",
+		ID: "lazygit", Title: "lazygit", Requires: []string{"base"}, Group: groupGit,
+		Description: "terminal UI for git",
 	}}
+}
+
+// lazysailFirstRun and lazysailProxy are lazysail's Follow-ups: its HTTPS
+// proxy and certificate are set up by lazysail itself, not by jboot.
+const (
+	lazysailFirstRun = "Run `lazysail proxy up` then `lazysail trust` once to serve your Sail apps at https://<app>.test"
+	lazysailProxy    = "Run `lazysail proxy up` so a running lazysail proxy picks up the new version"
+)
+
+func lazysail(sys *system.System) Release {
+	return Release{sys: sys, repo: "jnariai/lazysail", tool: "lazysail",
+		info: step.Info{
+			ID: "lazysail", Title: "lazysail", Requires: []string{"docker"}, Group: groupDocker,
+			Description: "Laravel Sail UI, apps at https://<app>.test (WSL2)",
+		},
+		followUps: func(updated bool) []string {
+			if updated {
+				return []string{lazysailProxy}
+			}
+			return []string{lazysailFirstRun}
+		},
+	}
 }
 
 func (r Release) Info() step.Info { return r.info }
@@ -79,14 +104,23 @@ func (r Release) Run(ctx context.Context, env step.Env) step.Report {
 
 	bin := r.sys.Path(".local", "bin", r.tool)
 	msg := "install " + r.tool + " " + version
+	updated := false
 	if out, err := r.sys.Run(ctx, bin, "--version"); err == nil {
 		if hasVersion(out.Stdout, version) {
 			t.stage(r.tool + " " + version + " is already installed")
 			return t.done(nil)
 		}
-		msg = "update " + r.tool + " to " + version
+		msg, updated = "update "+r.tool+" to "+version, true
 	}
-	return t.done(t.do(msg, func() error { return r.install(ctx, archive, sums, bin) }))
+	if err := t.do(msg, func() error { return r.install(ctx, archive, sums, bin) }); err != nil {
+		return t.done(err)
+	}
+	if r.followUps != nil {
+		for _, f := range r.followUps(updated) {
+			t.followUp(f)
+		}
+	}
+	return t.done(nil)
 }
 
 // latest asks the GitHub API for the repo's latest release, with GITHUB_TOKEN
@@ -115,23 +149,34 @@ func (r Release) latest(ctx context.Context) (release, error) {
 	return rel, nil
 }
 
-// pick finds the Linux .tar.gz asset for this machine's CPU type and the
-// release's checksums.txt. The OS part is matched case-insensitively:
-// lazydocker names it "Linux", recent lazygit releases "linux".
+// archNames are the names releases use for each CPU type: lazygit and
+// lazydocker say x86_64, GoReleaser's default (lazysail) says amd64.
+var archNames = map[string][]string{"amd64": {"x86_64", "amd64"}, "arm64": {"arm64"}}
+
+// pick finds the tool's Linux .tar.gz asset for this machine's CPU type and
+// the release's checksums.txt. Names are matched case-insensitively
+// (lazydocker says "Linux", lazygit "linux") and must start with the tool's
+// name, so an archive of another binary is never picked.
 func (r Release) pick(rel release) (archive, sums asset, err error) {
-	arch := map[string]string{"amd64": "x86_64", "arm64": "arm64"}[r.sys.Facts.Arch]
-	suffix := "_linux_" + arch + ".tar.gz"
+	arch := r.sys.Facts.Arch
 	for _, a := range rel.Assets {
-		switch {
-		case arch != "" && strings.HasSuffix(strings.ToLower(a.Name), suffix):
-			archive = a
-		case a.Name == "checksums.txt":
+		name := strings.ToLower(a.Name)
+		if a.Name == "checksums.txt" {
 			sums = a
+			continue
+		}
+		if !strings.HasPrefix(name, r.tool+"_") {
+			continue
+		}
+		for _, n := range archNames[arch] {
+			if strings.HasSuffix(name, "_linux_"+n+".tar.gz") {
+				archive = a
+			}
 		}
 	}
 	switch {
 	case archive.Name == "":
-		return archive, sums, fmt.Errorf("%s %s has no Linux_%s .tar.gz download", r.tool, rel.Tag, arch)
+		return archive, sums, fmt.Errorf("%s %s has no linux/%s .tar.gz download", r.tool, rel.Tag, arch)
 	case sums.Name == "":
 		return archive, sums, fmt.Errorf("%s %s has no checksums.txt to verify the download", r.tool, rel.Tag)
 	}

@@ -47,6 +47,27 @@ func TestRegistryIDsAndOptionsUnique(t *testing.T) {
 	}
 }
 
+// A Group's Steps sit together, so the checklist shows each heading once.
+func TestRegistryGroupsAreContiguous(t *testing.T) {
+	seen := map[string]bool{}
+	last := ""
+	for _, s := range All(nil) {
+		info := s.Info()
+		if info.Hidden {
+			continue
+		}
+		if info.Group == "" {
+			t.Errorf("%s has no Group", info.ID)
+		}
+		if info.Group != last {
+			if seen[info.Group] {
+				t.Errorf("Group %q is split; %s is apart from the rest", info.Group, info.ID)
+			}
+			seen[info.Group], last = true, info.Group
+		}
+	}
+}
+
 // Rules the Managed config template (zshrc) must follow.
 func TestManagedConfigRules(t *testing.T) {
 	c := ManagedConfig

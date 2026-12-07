@@ -30,6 +30,10 @@ _Avoid_: Depends on, needs
 A per-Step setting with a default, chosen by answering a question in the interface or by a flag (e.g. whether the terminal has a Nerd Font).
 _Avoid_: Setting, flag, preference
 
+**Group**:
+The heading a Step is listed under in the checklist and in `jboot list` (Shell, Git & GitHub, Docker). It only organises the display; it never changes what runs.
+_Avoid_: Category, section
+
 **Selection**:
 The set of Steps chosen for a Run, after Requires have been added.
 _Avoid_: Plan, checklist

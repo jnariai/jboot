@@ -180,6 +180,26 @@ func TestRelease(t *testing.T) {
 			wantDownload: []string{"checksums.txt", "lazygit_0.44.1_linux_x86_64.tar.gz"},
 		},
 		{
+			name: "amd64 in the asset name (GoReleaser's default)",
+			setup: func(h *releaseHarness) {
+				name := "lazygit_0.44.1_linux_amd64.tar.gz"
+				h.srv.files[name] = tarGz(t, map[string]string{"lazygit": "goreleaser"})
+				h.srv.files["checksums.txt"] = []byte(sha(h.srv.files[name]) + "  " + name + "\n")
+				h.srv.assets = []string{"lazygit_0.44.1_linux_arm64.tar.gz", name, "checksums.txt"}
+			},
+			wantOutcome:  step.Done,
+			wantBin:      "goreleaser",
+			wantDownload: []string{"checksums.txt", "lazygit_0.44.1_linux_amd64.tar.gz"},
+		},
+		{
+			name: "another tool's archive is never picked",
+			setup: func(h *releaseHarness) {
+				h.srv.assets = []string{"lazydomain_0.44.1_linux_amd64.tar.gz", "checksums.txt"}
+			},
+			wantOutcome: step.Failed,
+			wantDetail:  "lazygit v0.44.1 has no linux/amd64 .tar.gz download",
+		},
+		{
 			name: "same version is Already Done with no download",
 			setup: func(h *releaseHarness) {
 				h.fake.On(h.bin()+" --version", systemtest.Result{Stdout: "commit=abc, build date=2024, build source=binaryRelease, version=0.44.1, os=linux, arch=amd64\n"})
@@ -222,7 +242,7 @@ func TestRelease(t *testing.T) {
 				h.srv.assets = []string{"lazygit_0.44.1_Linux_x86_64.tar.gz", "checksums.txt"}
 			},
 			wantOutcome: step.Failed,
-			wantDetail:  "lazygit v0.44.1 has no Linux_arm64 .tar.gz download",
+			wantDetail:  "lazygit v0.44.1 has no linux/arm64 .tar.gz download",
 		},
 		{
 			name:        "missing checksums.txt",
@@ -380,5 +400,45 @@ func TestHasVersion(t *testing.T) {
 		if got := hasVersion(tt.out, tt.version); got != tt.want {
 			t.Errorf("hasVersion(%q, %q) = %t, want %t", tt.out, tt.version, got, tt.want)
 		}
+	}
+}
+
+func TestReleaseFollowUps(t *testing.T) {
+	followUps := func(updated bool) []string { return []string{fmt.Sprint("updated=", updated)} }
+	tests := []struct {
+		name    string
+		version string // `lazygit --version` output; "" means not installed
+		dryRun  bool
+		want    []string
+	}{
+		{name: "fresh install", want: []string{"updated=false"}},
+		{name: "update", version: "version=0.44.0", want: []string{"updated=true"}},
+		{name: "already installed", version: "version=0.44.1"},
+		{name: "dry run", dryRun: true, want: []string{"updated=false"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newReleaseHarness(t)
+			h.step.followUps = followUps
+			if tt.version != "" {
+				h.fake.On(h.bin()+" --version", systemtest.Result{Stdout: tt.version})
+			}
+			if rep := h.run(tt.dryRun); !reflect.DeepEqual(rep.FollowUps, tt.want) {
+				t.Errorf("FollowUps = %q, want %q", rep.FollowUps, tt.want)
+			}
+		})
+	}
+}
+
+func TestLazysailFollowUps(t *testing.T) {
+	r := lazysail(nil)
+	if r.repo != "jnariai/lazysail" || r.tool != "lazysail" || !slices.Equal(r.Info().Requires, []string{"docker"}) {
+		t.Errorf("lazysail = %+v", r)
+	}
+	if got := r.followUps(false); !slices.Equal(got, []string{lazysailFirstRun}) {
+		t.Errorf("first install: %q", got)
+	}
+	if got := r.followUps(true); !slices.Equal(got, []string{lazysailProxy}) {
+		t.Errorf("update: %q", got)
 	}
 }

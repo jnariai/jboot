@@ -33,8 +33,8 @@ func (SSH) Info() step.Info {
 	return step.Info{
 		ID:          "ssh",
 		Title:       "SSH key",
-		Description: "ed25519 key, git identity, copied to your clipboard for GitHub",
-		Requires:    []string{"base"},
+		Description: "ed25519 key and git identity, ready for GitHub",
+		Requires:    []string{"base"}, Group: groupGit,
 		// The defaults come from git config at Run time (see Defaults), so
 		// Info never touches the System.
 		Options: []step.Option{

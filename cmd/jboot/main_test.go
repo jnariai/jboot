@@ -19,7 +19,7 @@ func TestRunMainUsage(t *testing.T) {
 		{"help", []string{"-h"}, false, 0, "--ssh-email <value>", ""},
 		{"help lists option flags", []string{"--help"}, false, 0, "--zsh-no-chsh", ""},
 		{"version", []string{"version"}, false, 0, "dev", ""},
-		{"list hides base", []string{"list"}, false, 0, "lazydocker   terminal UI for Docker, latest release  (requires docker)", ""},
+		{"list hides base", []string{"list"}, false, 0, "Docker\n  docker       from Docker's official apt repository\n  lazydocker   terminal UI for Docker  (requires docker)", ""},
 		{"no args without a TTY behaves like --yes", nil, false, 2, "", "name the Steps"},
 		{"--yes and nothing chosen", []string{"--yes"}, true, 2, "", "name the Steps"},
 		{"install and nothing chosen", []string{"install", "--dry-run"}, true, 2, "", "name the Steps"},

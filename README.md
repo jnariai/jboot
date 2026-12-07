@@ -12,25 +12,29 @@ Tick what you want, answer a couple of questions, and you're done. jboot asks fo
 
 ## What it can set up
 
-| Step | What you get |
-|---|---|
-| `git` | The latest stable git, from the [git-core PPA](https://launchpad.net/~git-core/+archive/ubuntu/ppa) on Ubuntu (Debian keeps its own git) |
-| `zsh` | zsh as your login shell, Oh My Zsh, autosuggestions, syntax highlighting, completions, history substring search and the [Starship](https://starship.rs) prompt |
-| `ssh` | An ed25519 SSH key, your git name and email, and the public key copied to your clipboard (on WSL), ready to paste into GitHub |
-| `docker` | Docker Engine from Docker's official repository, usable **without sudo right away**, even in the terminal you ran jboot from |
-| `lazydocker` | [lazydocker](https://github.com/jesseduffield/lazydocker), latest release (adds `docker`) |
-| `lazygit` | [lazygit](https://github.com/jesseduffield/lazygit), latest release |
+The checklist lists the Steps under three headings. Ticking a Step marks what it needs right away (e.g. ticking `lazysail` shows Docker Engine as "required by lazysail").
+
+| Group | Step | What you get |
+|---|---|---|
+| Shell | `zsh` | zsh as your login shell, Oh My Zsh, autosuggestions, syntax highlighting, completions, history substring search and the [Starship](https://starship.rs) prompt |
+| Git & GitHub | `git` | The latest stable git, from the [git-core PPA](https://launchpad.net/~git-core/+archive/ubuntu/ppa) on Ubuntu (Debian keeps its own git) |
+| | `ssh` | An ed25519 SSH key, your git name and email, and the public key copied to your clipboard (on WSL), ready to paste into GitHub |
+| | `lazygit` | [lazygit](https://github.com/jesseduffield/lazygit), latest release |
+| Docker | `docker` | Docker Engine from Docker's official repository, usable **without sudo right away**, even in the terminal you ran jboot from |
+| | `lazydocker` | [lazydocker](https://github.com/jesseduffield/lazydocker), latest release (adds `docker`) |
+| | `lazysail` | [lazysail](https://github.com/jnariai/lazysail), latest release: a terminal UI for Laravel Sail projects, served at `https://<app>.test` in your Windows browser (WSL2; adds `docker`) |
 
 `git`, `curl` and `ca-certificates` are always installed first.
 
 ### Good to know
 
-- **It's safe to run again.** Each Step checks the machine first and only changes what's missing or out of date. Things that are already set up show as "already done". Running jboot again is also how you update lazygit, lazydocker, Starship and the zsh plugins.
+- **It's safe to run again.** Each Step checks the machine first and only changes what's missing or out of date. Things that are already set up show as "already done". Running jboot again is also how you update lazygit, lazydocker, lazysail, Starship and the zsh plugins.
 - **zsh: your `~/.zshrc` is managed.** jboot writes its own `~/.zshrc`. If you already had one that differs, it's moved to `~/.zshrc.bak.<date>` first. Put your own aliases and settings in `~/.zshrc.local`, which jboot never touches.
 - **zsh: fonts.** The prompt uses icons that need a [Nerd Font](https://www.nerdfonts.com/) in your terminal app (on WSL, that's Windows Terminal). If you don't want one, answer "no" to the font question or pass `--zsh-no-nerd-font`.
 - **Docker on WSL** needs systemd. If it's off, jboot turns it on in `/etc/wsl.conf` and asks you to run `wsl --shutdown` in Windows, then run jboot again.
 - **Docker without sudo.** jboot adds you to the `docker` group. Because a new group only applies to new sessions, it also gives your current session access to the Docker socket, so `docker ps` works straight away.
 - **Your SSH key** has no passphrase. An existing `~/.ssh/id_ed25519` is kept as it is.
+- **lazysail** is only installed by jboot. Its HTTPS proxy and certificate are set up by lazysail itself: after the first install, run `lazysail proxy up` and `lazysail trust` once (the Summary reminds you). Running jboot again updates it; `lazysail update` does the same and also refreshes a running proxy.
 
 ## Usage
 

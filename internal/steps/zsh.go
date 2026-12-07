@@ -41,8 +41,8 @@ func (Zsh) Info() step.Info {
 	return step.Info{
 		ID:          "zsh",
 		Title:       "zsh",
-		Description: "zsh with Oh My Zsh, autosuggestions, syntax highlighting and the Starship prompt",
-		Requires:    []string{"base"},
+		Description: "Oh My Zsh, plugins and the Starship prompt",
+		Requires:    []string{"base"}, Group: groupShell,
 		Options: []step.Option{
 			{Key: "nerd-font", Question: "Does your terminal use a Nerd Font?", Kind: step.KindBool, Default: "true", Flag: "--zsh-no-nerd-font"},
 			{Key: "chsh", Question: "Make zsh your Default shell?", Kind: step.KindBool, Default: "true", Flag: "--zsh-no-chsh"},

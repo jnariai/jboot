@@ -20,6 +20,9 @@ type Info struct {
 	ID          string
 	Title       string
 	Description string
+	// Group is the heading the Step is listed under in the checklist, e.g.
+	// "Docker". Steps of a Group sit together in the registry.
+	Group string
 	// Requires lists the IDs of Steps that must succeed before this one.
 	Requires []string
 	// Hidden Steps (the Base Step) are never shown in the checklist and are

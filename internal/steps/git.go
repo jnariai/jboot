@@ -35,7 +35,7 @@ type Git struct {
 
 func (Git) Info() step.Info {
 	return step.Info{
-		ID: "git", Title: "git", Requires: []string{"base"},
+		ID: "git", Title: "git", Requires: []string{"base"}, Group: groupGit,
 		Description: "latest stable git (git-core PPA on Ubuntu)",
 	}
 }
