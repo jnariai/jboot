@@ -8,8 +8,6 @@ curl -fsSL https://raw.githubusercontent.com/jnariai/jboot/main/install.sh | sh
 
 Tick what you want, answer a couple of questions, and you're done. jboot asks for your sudo password once, shows progress, and ends with a summary of what changed and anything left for you to do.
 
-> **No release has been published yet**, so the one-liner above doesn't work yet. Until the first release, run it from a clone with [`scripts/dev.sh`](#development).
-
 ## What it can set up
 
 The checklist lists the Steps under three headings. Ticking a Step marks what it needs right away (e.g. ticking `lazysail` shows Docker Engine as "required by lazysail").
